@@ -9,32 +9,92 @@ import awsCloudBadge from '../assets/badges/aws-cloud-developing.png';
 import awsMlBadge from '../assets/badges/aws-ml-foundations.png';
 
 export type Lang = 'pt' | 'en';
+export type YearMonth = `${number}-${number}`; // e.g. '2026-12'
+
+const MONTHS_PT = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
+const MONTHS_EN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+function parseYearMonth(ym: YearMonth): { year: number; month: number } {
+  const [year, month] = ym.split('-').map(Number);
+  return { year, month };
+}
+
+function getCurrentYearMonth(now: Date = new Date()): { year: number; month: number } {
+  return { year: now.getFullYear(), month: now.getMonth() + 1 };
+}
+
+export function formatPeriod(startYm: YearMonth, endYm: YearMonth | undefined, lang: Lang): string {
+  const months = lang === 'pt' ? MONTHS_PT : MONTHS_EN;
+  const start = parseYearMonth(startYm);
+  const startLabel = `${months[start.month - 1]} ${start.year}`;
+  if (!endYm) {
+    return `${startLabel} – ${lang === 'pt' ? 'Atual' : 'Present'}`;
+  }
+  const end = parseYearMonth(endYm);
+  return `${startLabel} – ${months[end.month - 1]} ${end.year}`;
+}
+
+export function formatDuration(startYm: YearMonth, endYm: YearMonth | undefined, lang: Lang): string {
+  const start = parseYearMonth(startYm);
+  const end = endYm ? parseYearMonth(endYm) : getCurrentYearMonth();
+  const totalMonths = Math.max(1, (end.year - start.year) * 12 + (end.month - start.month) + 1);
+  const years = Math.floor(totalMonths / 12);
+  const months = totalMonths % 12;
+
+  if (lang === 'pt') {
+    const yPart = years > 0 ? `${years} ${years === 1 ? 'ano' : 'anos'}` : '';
+    const mPart = months > 0 ? `${months} ${months === 1 ? 'mês' : 'meses'}` : '';
+    return [yPart, mPart].filter(Boolean).join(' e ');
+  }
+  const yPart = years > 0 ? `${years} ${years === 1 ? 'yr' : 'yrs'}` : '';
+  const mPart = months > 0 ? `${months} ${months === 1 ? 'mo' : 'mos'}` : '';
+  return [yPart, mPart].filter(Boolean).join(' ');
+}
 
 export interface LocalizedText {
   pt: string;
   en: string;
 }
 
-export interface ExperienceItem {
+export interface ExperienceRole {
   id: string;
   role: LocalizedText;
+  type: LocalizedText;
+  startYm: YearMonth;
+  endYm?: YearMonth;
+  modality: LocalizedText;
+  current?: boolean;
+  description: LocalizedText;
+  highlights?: {
+    pt: string[];
+    en: string[];
+  };
+  skills?: string[];
+}
+
+export interface ExperienceItem {
+  id: string;
   company: string;
   companyUrl?: string;
   logo?: string;
   logoStyle?: 'light' | 'dark' | 'raw';
   context?: LocalizedText;
-  type: LocalizedText;
-  period: LocalizedText;
-  duration: LocalizedText;
   location: string;
-  modality: LocalizedText;
+  startYm: YearMonth;
+  endYm?: YearMonth;
   current?: boolean;
-  description: LocalizedText;
-  highlights: {
+  // Used for companies with multiple sequential roles (career progression)
+  roles?: ExperienceRole[];
+  // Used for single-role experience entries
+  role?: LocalizedText;
+  type?: LocalizedText;
+  modality?: LocalizedText;
+  description?: LocalizedText;
+  highlights?: {
     pt: string[];
     en: string[];
   };
-  skills: string[];
+  skills?: string[];
 }
 
 export interface EducationItem {
@@ -106,16 +166,16 @@ export const profile = {
   email: 'miguel_mmorandini@outlook.com',
   bannerTags: ['DATABRICKS', 'PYSPARK', 'DELTA LAKE', 'AWS', 'GEN AI'],
   headline: {
-    pt: 'Data Engineer Intern & Desenvolvedor de Software',
-    en: 'Data Engineer Intern & Software Developer',
+    pt: 'Assistant Data Engineer & Desenvolvedor de Software',
+    en: 'Assistant Data Engineer & Software Developer',
   },
   tagline: {
     pt: 'Transformando dados brutos em arquiteturas escaláveis.',
     en: 'Transforming raw data into scalable architectures.',
   },
   intro: {
-    pt: 'Graduando em Desenvolvimento de Software Multiplataforma pela Fatec Matão, com atuação prática em Engenharia de Dados, arquiteturas Lakehouse e soluções aplicadas de Inteligência Artificial.',
-    en: 'Undergraduate student in Multiplatform Software Development at Fatec Matão, focused on Data Engineering, Lakehouse architectures, and applied Artificial Intelligence solutions.',
+    pt: 'Formado nas disciplinas de Desenvolvimento de Software Multiplataforma pela Fatec Matão (aguardando colação de grau), atuando como Assistant Data Engineer na Programmers com foco em arquiteturas Lakehouse e soluções aplicadas de Inteligência Artificial.',
+    en: 'Completed coursework in Multiplatform Software Development at Fatec Matão (awaiting graduation), working as an Assistant Data Engineer at Programmers with a focus on Lakehouse architectures and applied Artificial Intelligence solutions.',
   },
   aboutParagraphs: {
     pt: [
@@ -171,10 +231,6 @@ export const pillars = [
 export const experiences: ExperienceItem[] = [
   {
     id: 'programmers',
-    role: {
-      pt: 'Data Engineer Intern',
-      en: 'Data Engineer Intern',
-    },
     company: 'Programmers',
     logo: programmersLogo,
     logoStyle: 'light',
@@ -183,39 +239,65 @@ export const experiences: ExperienceItem[] = [
       pt: 'AI, Data & Software',
       en: 'AI, Data & Software',
     },
-    type: {
-      pt: 'Estágio',
-      en: 'Internship',
-    },
-    period: {
-      pt: 'Jun 2026 – Atual',
-      en: 'Jun 2026 – Present',
-    },
-    duration: {
-      pt: '6 meses',
-      en: '6 mos',
-    },
     location: 'Matão, SP — Brasil',
-    modality: {
-      pt: 'Presencial',
-      en: 'On-site',
-    },
+    startYm: '2026-06',
     current: true,
-    description: {
-      pt: 'Atuação na área de Dados & IA desenvolvendo pipelines de ingestão e transformação, arquiteturas Lakehouse e soluções analíticas escaláveis.',
-      en: 'Working in the Data & AI practice building ingestion and transformation pipelines, Lakehouse architectures, and scalable analytical solutions.',
-    },
-    highlights: {
-      pt: [
-        'Construção de pipelines ETL/ELT com Databricks, PySpark e Delta Lake.',
-        'Organização de camadas de dados (Bronze, Silver, Gold) e governança com Unity Catalog.',
-      ],
-      en: [
-        'Building ETL/ELT pipelines with Databricks, PySpark, and Delta Lake.',
-        'Structuring Medallion data layers (Bronze, Silver, Gold) with Unity Catalog governance.',
-      ],
-    },
-    skills: ['Databricks', 'PySpark', 'Delta Lake', 'Unity Catalog', 'Python', 'SQL'],
+    roles: [
+      {
+        id: 'programmers-assistant',
+        role: {
+          pt: 'Assistant Data Engineer',
+          en: 'Assistant Data Engineer',
+        },
+        type: {
+          pt: 'Tempo integral',
+          en: 'Full-time',
+        },
+        startYm: '2026-12',
+        modality: {
+          pt: 'Híbrido',
+          en: 'Hybrid',
+        },
+        current: true,
+        description: {
+          pt: 'Efetivado após o período de estágio para atuar como Assistant Data Engineer em tempo integral no time de Dados & IA, dando continuidade à construção de pipelines de dados e soluções analíticas.',
+          en: 'Transitioned from internship to a full-time Assistant Data Engineer role within the Data & AI team, continuing to build data pipelines and scalable analytical solutions.',
+        },
+        skills: ['Databricks', 'PySpark', 'Delta Lake', 'Unity Catalog', 'Python', 'SQL'],
+      },
+      {
+        id: 'programmers-intern',
+        role: {
+          pt: 'Data Engineer Intern',
+          en: 'Data Engineer Intern',
+        },
+        type: {
+          pt: 'Estágio',
+          en: 'Internship',
+        },
+        startYm: '2026-06',
+        endYm: '2026-12',
+        modality: {
+          pt: 'Presencial',
+          en: 'On-site',
+        },
+        description: {
+          pt: 'Atuei como Data Engineer Intern na Programmers, com foco em Engenharia de Dados, processamento e transformação de dados, além da exploração de tecnologias relacionadas à Inteligência Artificial.',
+          en: 'Worked as a Data Engineer Intern at Programmers, focusing on Data Engineering, data processing and transformation, and exploring Artificial Intelligence technologies.',
+        },
+        highlights: {
+          pt: [
+            'Construção de pipelines ETL/ELT com Databricks, PySpark e Delta Lake.',
+            'Organização de camadas de dados (Bronze, Silver, Gold) e governança com Unity Catalog.',
+          ],
+          en: [
+            'Building ETL/ELT pipelines with Databricks, PySpark, and Delta Lake.',
+            'Structuring Medallion data layers (Bronze, Silver, Gold) with Unity Catalog governance.',
+          ],
+        },
+        skills: ['Databricks', 'PySpark', 'Delta Lake', 'Unity Catalog', 'Python', 'SQL'],
+      },
+    ],
   },
   {
     id: 'sps-agrivitta',
@@ -234,14 +316,8 @@ export const experiences: ExperienceItem[] = [
       pt: 'Estágio',
       en: 'Internship',
     },
-    period: {
-      pt: 'Mar 2025 – Mai 2026',
-      en: 'Mar 2025 – May 2026',
-    },
-    duration: {
-      pt: '1 ano e 3 meses',
-      en: '1 yr 3 mos',
-    },
+    startYm: '2025-03',
+    endYm: '2026-05',
     location: 'Matão, SP — Brasil',
     modality: {
       pt: 'Presencial',
@@ -280,14 +356,8 @@ export const experiences: ExperienceItem[] = [
       pt: 'Monitoria / Estágio',
       en: 'Internship',
     },
-    period: {
-      pt: 'Fev 2025 – Jul 2025',
-      en: 'Feb 2025 – Jul 2025',
-    },
-    duration: {
-      pt: '6 meses',
-      en: '6 mos',
-    },
+    startYm: '2025-02',
+    endYm: '2025-07',
     location: 'Matão, SP — Brasil',
     modality: {
       pt: 'Presencial',
@@ -328,8 +398,8 @@ export const education: EducationItem[] = [
       en: 'Jan 2024 – Dec 2026',
     },
     status: {
-      pt: 'Em andamento (Previsão Dez/2026)',
-      en: 'In progress (Expected Dec 2026)',
+      pt: 'Disciplinas concluídas (Aguardando colação de grau)',
+      en: 'Coursework completed (Awaiting graduation)',
     },
     skills: ['Microsoft SQL Server', 'HTML5', 'Engenharia de Software', 'Desenvolvimento Web'],
   },
@@ -632,7 +702,7 @@ export const projects: ProjectItem[] = [
       en: 'Embeddings → VectorDB → Retrieval → Gemini LLM',
     },
     technologies: ['Python', 'Gemini API', 'LangChain', 'VectorDB'],
-    githubUrl: 'https://github.com/miguelmorandini/chat-com-rag',
+    githubUrl: 'https://github.com/miguelmorandini/chat-pdf-rag',
     liveUrl: 'https://chat-com-pdf.streamlit.app/',
   },
   {
@@ -722,7 +792,7 @@ export const uiLabels = {
     contact: { pt: 'Contato', en: 'Contact' },
   },
   hero: {
-    status: { pt: 'Data Engineer Intern @ Programmers • Matão, SP', en: 'Data Engineer Intern @ Programmers • Matão, SP' },
+    status: { pt: 'Assistant Data Engineer @ Programmers • Matão, SP', en: 'Assistant Data Engineer @ Programmers • Matão, SP' },
     viewProjects: { pt: 'Ver Projetos', en: 'Explore Projects' },
     viewExperience: { pt: 'Minha Trajetória', en: 'My Journey' },
     gradLabel: { pt: 'Graduação', en: 'Degree' },
